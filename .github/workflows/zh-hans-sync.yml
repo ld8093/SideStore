@@ -19,10 +19,10 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Fetch zh-Hans patch bundle
+      - name: Generate zh-Hans sources
         run: |
-          curl -fsSL -o /tmp/zh_bundle.zip https://aka.doubaocdn.com/s/1tNqNjmysL
-          unzip -o /tmp/zh_bundle.zip -d .
+          base64 -d scripts/zh_hans/prepare.py.gz.b64 | gunzip > scripts/zh_hans/prepare.py
+          rm scripts/zh_hans/prepare.py.gz.b64
           python3 scripts/zh_hans/prepare.py
 
       - name: Commit generated sources
