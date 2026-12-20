@@ -4,6 +4,8 @@ on:
   workflow_dispatch:
   push:
     branches: [zh-Hans]
+    paths:
+      - 'scripts/zh_hans/supplement.json'
 
 permissions:
   contents: write
@@ -25,8 +27,10 @@ jobs:
 
       - name: Prepare zh-Hans resources
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/zh_bundle.zip" https://aka.doubaocdn.com/s/0tF53Jq3Vu
-          unzip -o "$RUNNER_TEMP/zh_bundle.zip" -d .
+          if [ ! -f scripts/zh_hans/prepare.py ]; then
+            curl -fsSL -o "$RUNNER_TEMP/zh_bundle.zip" https://aka.doubaocdn.com/s/0tF53Jq3Vu
+            unzip -o "$RUNNER_TEMP/zh_bundle.zip" -d .
+          fi
           python3 scripts/zh_hans/prepare.py
 
       - name: Install packaging tools
