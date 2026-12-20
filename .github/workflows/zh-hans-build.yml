@@ -6,7 +6,7 @@ on:
     branches: [zh-Hans]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -68,3 +68,17 @@ jobs:
           name: build-log
           path: build.log
           if-no-files-found: ignore
+
+      - name: Publish release asset
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: zh-hans-${{ github.run_number }}
+        run: |
+          cp SideStore.ipa SideStore-zh-Hans-unsigned.ipa
+          gh release create "$TAG" SideStore-zh-Hans-unsigned.ipa --repo "$GITHUB_REPOSITORY" --title "SideStore zh-Hans $TAG" --notes "SideStore develop 452e5f9 + 简体中文资源（未签名 IPA）"
+          echo "RELEASE_TAG=$TAG" | tee -a "$GITHUB_ENV"
+
+      - name: Release download URL
+        if: success()
+        run: echo "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/SideStore-zh-Hans-unsigned.ipa"
