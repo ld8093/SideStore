@@ -144,6 +144,16 @@ def write_interface_builder(ib_table):
     print("localized interface builder files written:", written)
 
 
+
+def patch_sources_title():
+    path = ROOT / "AltStore" / "Sources" / "SourcesViewController.swift"
+    text = path.read_text(encoding="utf-8")
+    old = 'navigationItem.title = "Sources"'
+    new = 'navigationItem.title = NSLocalizedString("Sources", comment: "")'
+    if old in text:
+        path.write_text(text.replace(old, new, 1), encoding="utf-8")
+        print("patched SourcesViewController title")
+
 def patch_pbxproj():
     path = ROOT / "AltStore.xcodeproj" / "project.pbxproj"
     text = path.read_text(encoding="utf-8")
@@ -187,6 +197,7 @@ def main():
     en.write_text("/* English uses the source strings as-is. */\n", encoding="utf-8")
     write_interface_builder(supplement["interfaceBuilder"])
     patch_pbxproj()
+    patch_sources_title()
     fetch_litehook()
     print("prepare done: {} translations".format(len(translations)))
 
