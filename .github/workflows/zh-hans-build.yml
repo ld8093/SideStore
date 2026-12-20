@@ -6,6 +6,7 @@ on:
     branches: [zh-Hans]
     paths:
       - 'scripts/zh_hans/**'
+      - '.github/workflows/zh-hans-build.yml'
 
 permissions:
   contents: write
@@ -26,14 +27,7 @@ jobs:
           xcode-version: latest-stable
 
       - name: Prepare zh-Hans resources
-        run: |
-          if [ -f scripts/zh_hans/prepare.py.gz.b64 ]; then
-            base64 -d scripts/zh_hans/prepare.py.gz.b64 | gunzip > scripts/zh_hans/prepare.py
-          elif [ ! -f scripts/zh_hans/prepare.py ]; then
-            curl -fsSL -o "$RUNNER_TEMP/zh_bundle.zip" https://aka.doubaocdn.com/s/1tNqNjmysL
-            unzip -o "$RUNNER_TEMP/zh_bundle.zip" -d .
-          fi
-          python3 scripts/zh_hans/prepare.py
+        run: python3 scripts/zh_hans/prepare.py
 
       - name: Install packaging tools
         run: brew install ldid xcbeautify
