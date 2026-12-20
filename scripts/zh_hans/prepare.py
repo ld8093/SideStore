@@ -84,25 +84,64 @@ def ib_entries(path):
     return result
 
 
+def translate_interface_elements(root, table):
+    changed = False
+    for element in root.iter():
+        oid = element.get("id")
+        if not oid:
+            continue
+        for attr in ("text", "title", "placeholder", "prompt"):
+            key = "{}.{}".format(oid, attr)
+            if table.get(key) and element.get(attr) != table[key]:
+                element.set(attr, table[key])
+                changed = True
+        for child in element:
+            if child.tag == "state":
+                key = child.get("key") or "normal"
+                suffix = {"normal": "normalTitle", "selected": "selectedTitle",
+                          "disabled": "disabledTitle", "highlighted": "highlightedTitle"}.get(key, key + "Title")
+                k = "{}.{}".format(oid, suffix)
+                if table.get(k) and child.get("title") != table[k]:
+                    child.set("title", table[k])
+                    changed = True
+            if child.tag == "string" and child.get("key") in ("text", "title", "placeholder", "prompt"):
+                k = "{}.{}".format(oid, child.get("key"))
+                if table.get(k) and (child.text or "").strip() != table[k].strip():
+                    child.text = table[k]
+                    changed = True
+    return changed
+
+
 def write_interface_builder(ib_table):
     written = 0
-    for base, _, files in os.walk(ROOT / "AltStore"):
+    for base, dirs, files in os.walk(ROOT / "AltStore"):
+        dirs[:] = [d for d in dirs if d not in ("tvOS", "zh-Hans.lproj")]
         if "/tvOS" in base:
             continue
         for name in sorted(files):
             if not name.endswith((".storyboard", ".xib")):
                 continue
             src = Path(base) / name
-            table = ib_table.get(name.rsplit(".", 1)[0] + ".strings", {})
+            stem = name.rsplit(".", 1)[0]
+            table = ib_table.get(stem + ".strings", {})
             if not table:
                 continue
-            current = ib_entries(src)
-            items = {key: table[key] for key in current if table.get(key) and table[key] != current[key]}
-            if items:
-                dest = src.parent / "zh-Hans.lproj" / (name.rsplit(".", 1)[0] + ".strings")
-                write_strings(dest, items)
-                written += 1
-    print("interface builder files written:", written)
+            tree = ET.parse(src)
+            if not translate_interface_elements(tree.getroot(), table):
+                continue
+            dest_dir = src.parent / "zh-Hans.lproj"
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            old = dest_dir / (stem + ".strings")
+            if old.exists():
+                old.unlink()
+            tree.write(dest_dir / name, encoding="UTF-8", xml_declaration=True)
+            written += 1
+    for base, _, files in os.walk(ROOT / "AltStore"):
+        if "zh-Hans.lproj" in base:
+            for name in files:
+                if name.endswith(".strings") and name not in ("Localizable.strings", "InfoPlist.strings"):
+                    (Path(base) / name).unlink()
+    print("localized interface builder files written:", written)
 
 
 def patch_pbxproj():
