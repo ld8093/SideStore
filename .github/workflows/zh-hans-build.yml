@@ -5,7 +5,7 @@ on:
   push:
     branches: [zh-Hans]
     paths:
-      - 'scripts/zh_hans/supplement.json'
+      - 'scripts/zh_hans/**'
 
 permissions:
   contents: write
@@ -28,7 +28,7 @@ jobs:
       - name: Prepare zh-Hans resources
         run: |
           if [ ! -f scripts/zh_hans/prepare.py ]; then
-            curl -fsSL -o "$RUNNER_TEMP/zh_bundle.zip" https://aka.doubaocdn.com/s/0tF53Jq3Vu
+            curl -fsSL -o "$RUNNER_TEMP/zh_bundle.zip" https://aka.doubaocdn.com/s/1tNqNjmysL
             unzip -o "$RUNNER_TEMP/zh_bundle.zip" -d .
           fi
           python3 scripts/zh_hans/prepare.py
@@ -57,6 +57,9 @@ jobs:
           grep -c '^"' Payload/SideStore.app/zh-Hans.lproj/Localizable.strings || true
           plutil -lint Payload/SideStore.app/zh-Hans.lproj/Localizable.strings
           plutil -lint Payload/SideStore.app/zh-Hans.lproj/InfoPlist.strings
+          test -d Payload/SideStore.app/zh-Hans.lproj/Settings.storyboardc
+          test -d Payload/SideStore.app/zh-Hans.lproj/Main.storyboardc
+          test -f Payload/SideStore.app/zh-Hans.lproj/AboutPatreonHeaderView.nib
 
       - name: Upload IPA
         uses: actions/upload-artifact@v7
