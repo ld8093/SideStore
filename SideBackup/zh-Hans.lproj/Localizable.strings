@@ -1,0 +1,18 @@
+/* SideBackup Simplified Chinese localization */
+
+"%@ could not be backed up." = "无法备份 %@。";
+"%@ could not be restored." = "无法恢复 %@。";
+"%@ is inactive." = "%@ 已停用。";
+"A random error occurred." = "发生未知错误。";
+"App" = "应用";
+"Backup Error" = "备份错误";
+"Resign (or) Active %@ in SideStore to continue using it." = "在 SideStore 中重新签名或激活 %@ 以继续使用。";
+"SideBackup could not start" = "SideBackup 无法启动";
+"The AltStore app group could not be found." = "找不到 AltStore 应用组。";
+"The app group “%@” could not be found." = "找不到应用组“%@”。";
+"The bundle identifier is invalid." = "Bundle 标识符无效。";
+"Unable to access backup." = "无法访问备份。";
+"Unable to create app group backup directory." = "无法创建应用组备份目录。";
+"Unable to create backup directory." = "无法创建备份目录。";
+"Unable to read app group backup." = "无法读取应用组备份。";
+"this app" = "此应用";
