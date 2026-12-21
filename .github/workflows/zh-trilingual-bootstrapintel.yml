@@ -23,11 +23,14 @@ jobs:
         run: |
           set -e
           python3 - <<'PY2'
-          import base64, io, lzma, os, tarfile
+          import base64, gzip, io, lzma, os, tarfile
           ws = os.environ["GITHUB_WORKSPACE"]
           b64 = b"".join(open(os.path.join(ws, ".tri", "chunk%d" % i), "rb").read() for i in range(4))
           data = lzma.decompress(base64.b64decode(b64))
           tarfile.open(fileobj=io.BytesIO(data), mode="r:gz").extractall(ws)
+          p = b"".join(open(os.path.join(ws, ".tri", "p%d" % i), "rb").read() for i in range(2))
+          with open(os.path.join(ws, "scripts", "zh_hans", "prepare.py"), "wb") as fh:
+              fh.write(gzip.decompress(base64.b64decode(p)))
           PY2
 
       - name: Setup Xcode
