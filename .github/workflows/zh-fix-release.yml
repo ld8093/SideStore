@@ -1,0 +1,30 @@
+name: Restore zh-hans-8 and publish zh-hans-9
+
+on:
+  push:
+    branches: [zh-Hans]
+    paths:
+      - '.github/workflows/zh-fix-release.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Restore zh-hans-8 and create zh-hans-9
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          curl -fL --retry 5 --retry-delay 2 -o SideStore-zh-Hans-unsigned.ipa "https://aka.doubaocdn.com/s/jozeVhyHmz"
+          echo "6b7557b776e1e7de03f5b46e1ec50728b3c2641965697647665a9b41c596f7d3  SideStore-zh-Hans-unsigned.ipa" | sha256sum -c -
+          gh release upload zh-hans-8 SideStore-zh-Hans-unsigned.ipa --clobber --repo "$GITHUB_REPOSITORY"
+          printf '\342\200\213' > old-notes.md
+          gh release edit zh-hans-8 --repo "$GITHUB_REPOSITORY" --notes-file old-notes.md
+          curl -fL --retry 5 --retry-delay 2 -o SideStore-zh-Hans-unsigned.ipa "https://raw.githubusercontent.com/ld8093/SideStore/zh-trilingual-artifact/SideStore-trilingual-test-unsigned.ipa"
+          echo "0fbbe532c09f69c5af079119bfac8b1256c4710e0e2296a5492ed2dedce6efba  SideStore-zh-Hans-unsigned.ipa" | sha256sum -c -
+          gh release create zh-hans-9 SideStore-zh-Hans-unsigned.ipa --repo "$GITHUB_REPOSITORY" --title "SideStore 0.7.0 简体中文版（zh-hans-9）" --notes "增加语言选项英语、简体中文、繁体中文"
+          gh release view zh-hans-8 --repo "$GITHUB_REPOSITORY" --json tagName,name,body,assets
+          gh release view zh-hans-9 --repo "$GITHUB_REPOSITORY" --json tagName,name,body,assets,url
