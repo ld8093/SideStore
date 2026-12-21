@@ -12,18 +12,26 @@ permissions:
   contents: write
 
 jobs:
-  clear-release-notes:
-    if: ${{ contains(github.event.head_commit.message, '[clear notes]') }}
+  fix-release-metadata:
+    if: ${{ contains(github.event.head_commit.message, '[fix releases]') }}
     runs-on: ubuntu-latest
     steps:
-      - name: Clear all release descriptions
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Add upstream version to titles and hide fallback commit text
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
+          VERSION=$(awk -F= '/^[[:space:]]*MARKETING_VERSION[[:space:]]*=/{gsub(/[[:space:]]/,"",$2); print $2; exit}' Build.xcconfig)
+          echo "Upstream version: $VERSION"
+          ZWSP=$(printf '\342\200\213')
           gh api --paginate "repos/$REPO/releases?per_page=100" --jq '.[] | "\(.id)\t\(.tag_name)"' | while IFS=$'\t' read -r rel_id tag; do
-            echo "Clearing release notes: $tag ($rel_id)"
-            gh api --method PATCH "repos/$REPO/releases/$rel_id" -f body="" --silent
+            title="SideStore ${VERSION} 简体中文版（${tag}）"
+            echo "Updating release metadata: $tag -> $title"
+            gh api --method PATCH "repos/$REPO/releases/$rel_id" -f name="$title" -f body="$ZWSP" --silent
           done
 
   build:
@@ -101,13 +109,17 @@ jobs:
         if: success()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: zh-hans-${{ github.run_number }}
         run: |
-          cp SideStore.ipa SideStore-zh-Hans-unsigned.ipa
-          : > release-notes.md
-          gh release create "$TAG" SideStore-zh-Hans-unsigned.ipa --repo "$GITHUB_REPOSITORY" --title "SideStore zh-Hans $TAG" --notes-file release-notes.md
+          VERSION=$(awk -F= '/^[[:space:]]*MARKETING_VERSION[[:space:]]*=/{gsub(/[[:space:]]/,"",$2); print $2; exit}' Build.xcconfig)
+          TAG="${VERSION}-zh-Hans-${{ github.run_number }}"
+          ASSET="SideStore-${VERSION}-zh-Hans-unsigned.ipa"
+          TITLE="SideStore ${VERSION} 简体中文版（zh-Hans-${{ github.run_number }}）"
+          cp SideStore.ipa "$ASSET"
+          printf '\342\200\213' > release-notes.md
+          gh release create "$TAG" "$ASSET" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes-file release-notes.md
           echo "RELEASE_TAG=$TAG" | tee -a "$GITHUB_ENV"
+          echo "RELEASE_ASSET=$ASSET" | tee -a "$GITHUB_ENV"
 
       - name: Release download URL
         if: success()
-        run: echo "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/SideStore-zh-Hans-unsigned.ipa"
+        run: echo "https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/$RELEASE_ASSET"
