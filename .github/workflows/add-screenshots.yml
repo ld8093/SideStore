@@ -1,0 +1,61 @@
+name: Add README screenshots
+
+on:
+  push:
+    branches: [zh-Hans]
+    paths:
+      - '.github/workflows/add-screenshots.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  add-screenshots:
+    if: ${{ contains(github.event.head_commit.message, '[add screenshots]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: develop
+          fetch-depth: 0
+
+      - name: Download localized UI screenshots
+        run: |
+          set -euo pipefail
+          mkdir -p docs/screenshots
+          curl -fL --retry 3 'https://aka.doubaocdn.com/s/4x9eJ4nWUR' -o docs/screenshots/browse.webp
+          curl -fL --retry 3 'https://aka.doubaocdn.com/s/77SCmobxIT' -o docs/screenshots/settings.webp
+          file docs/screenshots/browse.webp docs/screenshots/settings.webp
+
+      - name: Add preview sections to READMEs
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          en = Path('README.md')
+          s = en.read_text('utf-8')
+          if 'docs/screenshots/browse.webp' not in s:
+              anchor = "(Contributions are welcome! 🙂)\n\n## Requirements"
+              block = "(Contributions are welcome! 🙂)\n\n## Screenshots\n\n<p align=\"center\">\n  <img src=\"docs/screenshots/browse.webp\" width=\"280\" alt=\"SideStore Simplified Chinese - Browse\">\n  <img src=\"docs/screenshots/settings.webp\" width=\"280\" alt=\"SideStore Simplified Chinese - Settings\">\n</p>\n\n## Requirements"
+              if anchor not in s:
+                  raise SystemExit('English README anchor not found')
+              en.write_text(s.replace(anchor, block, 1), 'utf-8')
+
+          zh = Path('README.zh-Hans.md')
+          z = zh.read_text('utf-8')
+          if 'docs/screenshots/browse.webp' not in z:
+              anchor = "（欢迎参与贡献！🙂）\n\n## 环境要求"
+              block = "（欢迎参与贡献！🙂）\n\n## 界面预览\n\n<p align=\"center\">\n  <img src=\"docs/screenshots/browse.webp\" width=\"280\" alt=\"SideStore 简体中文版 - 浏览页\">\n  <img src=\"docs/screenshots/settings.webp\" width=\"280\" alt=\"SideStore 简体中文版 - 设置页\">\n</p>\n\n## 环境要求"
+              if anchor not in z:
+                  raise SystemExit('Chinese README anchor not found')
+              zh.write_text(z.replace(anchor, block, 1), 'utf-8')
+          PY
+
+      - name: Commit and push to develop
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/screenshots/browse.webp docs/screenshots/settings.webp README.md README.zh-Hans.md
+          git diff --cached --stat
+          git commit -m 'Add localized interface screenshots to READMEs'
+          git push origin HEAD:develop
