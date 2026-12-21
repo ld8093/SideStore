@@ -22,8 +22,14 @@ jobs:
       - name: Apply trilingual changes
         run: |
           set -e
-          curl -fL --retry 5 --retry-delay 2 -o /tmp/tri.tar.gz "https://aka.doubaocdn.com/s/UdViTNjuWa"
-          tar -xzf /tmp/tri.tar.gz -C "$GITHUB_WORKSPACE"
+          python3 - <<'PY2'
+          import base64, io, lzma, os, tarfile
+          ws = os.environ["GITHUB_WORKSPACE"]
+          b64 = b"".join(open(os.path.join(ws, ".tri", "chunk%d" % i), "rb").read() for i in range(4))
+          data = lzma.decompress(base64.b64decode(b64))
+          tarfile.open(fileobj=io.BytesIO(data), mode="r:gz").extractall(ws)
+          PY2
+          git rm -rf .tri
           git rm -f .github/workflows/zh-trilingual-bootstrapintel.yml
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
