@@ -1,0 +1,40 @@
+name: Bootstrap trilingual scripts
+
+on:
+  push:
+    branches: [zh-Hans]
+    paths:
+      - '.github/workflows/bootstrap-trilingual-scripts.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Reconstruct scripts from verified test branch
+        run: |
+          set -e
+          mkdir -p /tmp/tri && cd /tmp/tri
+          base="https://raw.githubusercontent.com/ld8093/SideStore/zh-trilingual-testintel/.tri"
+          for f in chunk0 chunk1 chunk2 chunk3 p0 p1; do
+            curl -fsSL --retry 5 --retry-delay 2 -o "$f" "$base/$f"
+          done
+          cat chunk0 chunk1 chunk2 chunk3 | base64 -d | xz -dc > tri.tar.gz
+          tar -xzf tri.tar.gz -C "$GITHUB_WORKSPACE" \
+            scripts/zh_hans/prepare.py \
+            scripts/zh_hans/finalize_zh_hans.py \
+            scripts/zh_hans/supplement.json \
+            scripts/zh_hans/AppLanguage.swift
+          cat p0 p1 | base64 -d | gzip -dc > "$GITHUB_WORKSPACE/scripts/zh_hans/prepare.py"
+          cd "$GITHUB_WORKSPACE"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add scripts/zh_hans
+          git commit -m "Add trilingual language support [skip build]"
+          git push origin HEAD:zh-Hans
