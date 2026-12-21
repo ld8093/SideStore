@@ -29,6 +29,9 @@ jobs:
       - name: Prepare zh-Hans resources
         run: python3 scripts/zh_hans/prepare.py
 
+      - name: Finalize zh-Hans UI resources
+        run: python3 scripts/zh_hans/finalize_zh_hans.py
+
       - name: Install packaging tools
         run: brew install ldid xcbeautify
 
@@ -53,9 +56,14 @@ jobs:
           grep -c '^"' Payload/SideStore.app/zh-Hans.lproj/Localizable.strings || true
           plutil -lint Payload/SideStore.app/zh-Hans.lproj/Localizable.strings
           plutil -lint Payload/SideStore.app/zh-Hans.lproj/InfoPlist.strings
-          test -d Payload/SideStore.app/zh-Hans.lproj/Settings.storyboardc
-          test -d Payload/SideStore.app/zh-Hans.lproj/Main.storyboardc
-          test -f Payload/SideStore.app/zh-Hans.lproj/AboutPatreonHeaderView.nib
+          test -d Payload/SideStore.app/Settings.storyboardc
+          test -d Payload/SideStore.app/Main.storyboardc
+          test -f Payload/SideStore.app/AboutPatreonHeaderView.nib
+          grep -rl '使用 Apple ID 登录' Payload/SideStore.app/Settings.storyboardc | grep -q .
+          grep -rl '成为赞助者' Payload/SideStore.app/AboutPatreonHeaderView.nib | grep -q .
+          grep -rl '我的应用' Payload/SideStore.app/Main.storyboardc | grep -q .
+          ! test -e Payload/SideStore.app/zh-Hans.lproj/Settings.storyboardc
+          echo "root UI Chinese checks passed"
 
       - name: Upload IPA
         uses: actions/upload-artifact@v7
