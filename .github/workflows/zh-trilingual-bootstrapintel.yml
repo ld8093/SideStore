@@ -45,7 +45,11 @@ jobs:
         run: python3 scripts/zh_hans/finalize_zh_hans.py
 
       - name: Install packaging tools
-        run: HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install ldid
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fL --retry 3 --retry-delay 2 -o "$HOME/.local/bin/ldid" "https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_macosx_x86_64"
+          chmod +x "$HOME/.local/bin/ldid"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Build archive
         run: |
