@@ -12,6 +12,29 @@ permissions:
   contents: write
 
 jobs:
+  cleanup-old-releases:
+    if: ${{ contains(github.event.head_commit.message, '[cleanup old releases]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete earlier partially localized releases and tags
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          for tag in zh-hans-2 zh-hans-4 zh-hans-6; do
+            rel_id=$(gh api "repos/$REPO/releases/tags/$tag" --jq '.id' 2>/dev/null || true)
+            if [ -n "$rel_id" ]; then
+              echo "Deleting release $tag ($rel_id)"
+              gh api --method DELETE "repos/$REPO/releases/$rel_id" --silent
+            else
+              echo "Release $tag not found"
+            fi
+            if gh api "repos/$REPO/git/ref/tags/$tag" >/dev/null 2>&1; then
+              echo "Deleting tag $tag"
+              gh api --method DELETE "repos/$REPO/git/refs/tags/$tag" --silent
+            fi
+          done
+
   fix-release-metadata:
     if: ${{ contains(github.event.head_commit.message, '[fix releases]') }}
     runs-on: ubuntu-latest
