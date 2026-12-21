@@ -18,13 +18,6 @@ SideStore's goal is to provide an untethered sideloading experience. It's a comm
 
 (Contributions are welcome! 🙂)
 
-## Screenshots
-
-<p align="center">
-  <img src="docs/screenshots/browse.webp" width="280" alt="SideStore Simplified Chinese - Browse">
-  <img src="docs/screenshots/settings.webp" width="280" alt="SideStore Simplified Chinese - Settings">
-</p>
-
 ## Requirements
 - Xcode 15
 - iOS 14+
