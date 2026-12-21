@@ -12,7 +12,22 @@ permissions:
   contents: write
 
 jobs:
+  clear-release-notes:
+    if: ${{ contains(github.event.head_commit.message, '[clear notes]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clear all release descriptions
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh api --paginate "repos/$REPO/releases?per_page=100" --jq '.[] | "\(.id)\t\(.tag_name)"' | while IFS=$'\t' read -r rel_id tag; do
+            echo "Clearing release notes: $tag ($rel_id)"
+            gh api --method PATCH "repos/$REPO/releases/$rel_id" -f body="" --silent
+          done
+
   build:
+    if: ${{ !contains(github.event.head_commit.message, '[skip build]') }}
     runs-on: macos-26
     timeout-minutes: 90
     steps:
@@ -89,7 +104,8 @@ jobs:
           TAG: zh-hans-${{ github.run_number }}
         run: |
           cp SideStore.ipa SideStore-zh-Hans-unsigned.ipa
-          gh release create "$TAG" SideStore-zh-Hans-unsigned.ipa --repo "$GITHUB_REPOSITORY" --title "SideStore zh-Hans $TAG" --notes "SideStore develop 452e5f9 + 简体中文资源（未签名 IPA）"
+          : > release-notes.md
+          gh release create "$TAG" SideStore-zh-Hans-unsigned.ipa --repo "$GITHUB_REPOSITORY" --title "SideStore zh-Hans $TAG" --notes-file release-notes.md
           echo "RELEASE_TAG=$TAG" | tee -a "$GITHUB_ENV"
 
       - name: Release download URL
