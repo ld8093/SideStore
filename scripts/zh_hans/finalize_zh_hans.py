@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Finalize zh-Hans resources after prepare.py.
+"""Finalize trilingual resources after prepare.py.
 
 The storyboards/xibs are stored directly in synchronized groups (not in
-Base.lproj), so UIKit loads their compiled root copies even on Chinese
-devices. Translate the source IB files in place, remove stale zh-Hans IB
-copies, localize remote News cards through NSLocalizedString, and patch a
-few hardcoded alerts.
+Base.lproj), so UIKit would load their compiled root copies regardless of
+the selected language. Move the English source files into en.lproj and keep
+the translated copies in zh-Hans.lproj / zh-Hant.lproj so UIKit can pick the
+right variant from AppleLanguages. Also localize remote News cards through
+NSLocalizedString and patch a few hardcoded alerts.
 """
 import json
 import os
+import shutil
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -56,12 +58,12 @@ def translate_interface_elements(root, table):
     return changed
 
 
-def translate_base_ib():
+def localize_base_ib():
     supplement = json.loads((HERE / "supplement.json").read_text(encoding="utf-8"))
     ib_table = supplement["interfaceBuilder"]
-    written = 0
+    moved = 0
     for base, dirs, files in os.walk(ROOT / "AltStore"):
-        dirs[:] = [d for d in dirs if d not in ("tvOS", "zh-Hans.lproj")]
+        dirs[:] = [d for d in dirs if d != "tvOS" and not d.endswith(".lproj")]
         if "tvOS" in Path(base).parts:
             continue
         for name in sorted(files):
@@ -69,23 +71,36 @@ def translate_base_ib():
                 continue
             src = Path(base) / name
             stem = name.rsplit(".", 1)[0]
-            table = ib_table.get(stem + ".strings", {})
-            if not table:
+            if (stem + ".strings") not in ib_table:
                 continue
-            tree = ET.parse(src)
-            if not translate_interface_elements(tree.getroot(), table):
+            if not src.exists():
                 continue
-            tree.write(src, encoding="UTF-8", xml_declaration=True)
-            written += 1
+            en_dir = src.parent / "en.lproj"
+            en_dir.mkdir(parents=True, exist_ok=True)
+            dest = en_dir / name
+            shutil.copyfile(src, dest)
+            src.unlink()
+            moved += 1
+            print("moved English IB resource to", dest.relative_to(ROOT))
+    for language in ("en", "zh-Hans", "zh-Hant"):
+        count = 0
+        for pattern in ("*.storyboard", "*.xib"):
+            for path in (ROOT / "AltStore").rglob(pattern):
+                if path.parent.name == language + ".lproj" and "tvOS" not in path.parts:
+                    count += 1
+        print("{} localized IB resources: {}".format(language, count))
+        if count == 0:
+            raise SystemExit("missing {} localized IB resources".format(language))
     removed = 0
     for base, _, files in os.walk(ROOT / "AltStore"):
-        if "zh-Hans.lproj" not in Path(base).parts:
+        path = Path(base)
+        if "tvOS" in path.parts or not path.name.endswith(".lproj"):
             continue
         for name in files:
-            if name.endswith((".storyboard", ".xib", ".strings")) and name not in ("Localizable.strings", "InfoPlist.strings"):
-                (Path(base) / name).unlink()
+            if name.endswith(".strings") and name not in ("Localizable.strings", "InfoPlist.strings"):
+                (path / name).unlink()
                 removed += 1
-    print("localized base interface builder files:", written, "removed stale:", removed)
+    print("moved English IB resources:", moved, "removed stale IB strings:", removed)
 
 
 def append_translations():
@@ -105,6 +120,13 @@ def append_translations():
         text = text.rstrip("\n") + "\n\n/* News feed and alert strings */\n" + "\n".join(lines) + "\n"
         path.write_text(text, encoding="utf-8")
     print("appended Localizable entries:", added)
+
+
+def install_language_support():
+    dest = ROOT / "AltStore" / "Localization" / "AppLanguage.swift"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(HERE / "AppLanguage.swift", dest)
+    print("installed", dest.relative_to(ROOT))
 
 
 def patch_file(path, replacements):
@@ -133,6 +155,68 @@ def patch_code():
         ('UIAlertAction(title: "Cancel", style: .cancel, handler: nil)',
          'UIAlertAction(title: NSLocalizedString("Cancel", comment: ""), style: .cancel, handler: nil)'),
     ])
+    patch_file(ROOT / "AltStore" / "Settings" / "SettingsViewController.swift", [
+        (
+            "    private enum CreditsRow: Int, CaseIterable\n",
+            "    private enum DisplayRow: Int, CaseIterable\n    {\n        case changeAppIcon\n        case language\n    }\n\n    private enum CreditsRow: Int, CaseIterable\n",
+        ),
+        (
+            "        // case .account, .patreon, .display, .instructions, .macDirtyCow: break\n        case .patreon, .display, .instructions, .betaTesting: break\n",
+            "        // case .account, .patreon, .display, .instructions, .macDirtyCow: break\n        case .display:\n            let row = DisplayRow.allCases[indexPath.row]\n            switch row\n            {\n            case .changeAppIcon: break\n            case .language: self.showLanguagePicker(sourceView: tableView, sourceRect: tableView.rectForRow(at: indexPath))\n            }\n\n        case .patreon, .instructions, .betaTesting: break\n",
+        ),
+        (
+            "#if !os(tvOS)\nextension SettingsViewController: MFMailComposeViewControllerDelegate\n",
+            """extension SettingsViewController
+{
+    private func showLanguagePicker(sourceView: UIView, sourceRect: CGRect)
+    {
+        let currentLanguage = AppLanguage.current
+
+        let alertController = UIAlertController(title: NSLocalizedString("Language", comment: ""), message: nil, preferredStyle: .actionSheet)
+        for language in AppLanguage.allCases
+        {
+            let checkmark = (language == currentLanguage) ? "✓ " : ""
+            let action = UIAlertAction(title: checkmark + language.displayName, style: .default) { [weak self] _ in
+                guard language != AppLanguage.current else { return }
+                language.apply()
+                self?.showLanguageRestartAlert()
+            }
+            alertController.addAction(action)
+        }
+
+        alertController.addAction(UIAlertAction(title: NSLocalizedString("Cancel", comment: ""), style: .cancel, handler: nil))
+
+        if let popoverPresentationController = alertController.popoverPresentationController
+        {
+            popoverPresentationController.sourceView = sourceView
+            popoverPresentationController.sourceRect = sourceRect
+        }
+
+        self.present(alertController, animated: true, completion: nil)
+    }
+
+    private func showLanguageRestartAlert()
+    {
+        let alertController = UIAlertController(
+            title: NSLocalizedString("Restart Required", comment: ""),
+            message: NSLocalizedString("SideStore needs to restart to apply the new language.", comment: ""),
+            preferredStyle: .alert
+        )
+        alertController.addAction(UIAlertAction(title: NSLocalizedString("Later", comment: ""), style: .cancel, handler: nil))
+        alertController.addAction(UIAlertAction(title: NSLocalizedString("Restart Now", comment: ""), style: .default) { _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                exit(0)
+            }
+        })
+        self.present(alertController, animated: true, completion: nil)
+    }
+}
+
+#if !os(tvOS)
+extension SettingsViewController: MFMailComposeViewControllerDelegate
+""",
+        ),
+    ])
     patch_file(ROOT / "AltStore" / "TabBarController.swift", [
         ('UIAlertController(title: "Sidebar tab group disabled",',
          'UIAlertController(title: NSLocalizedString("Sidebar tab group disabled", comment: ""),'),
@@ -142,7 +226,8 @@ def patch_code():
 
 
 if __name__ == "__main__":
-    translate_base_ib()
+    localize_base_ib()
     append_translations()
+    install_language_support()
     patch_code()
     print("finalize done")
