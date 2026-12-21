@@ -18,6 +18,13 @@ SideStore 的目标是提供无需连接电脑的侧载体验。它是 [AltStore
 
 （欢迎参与贡献！🙂）
 
+## 界面预览
+
+<p align="center">
+  <img src="docs/screenshots/browse.webp" width="280" alt="SideStore 简体中文版 - 浏览页">
+  <img src="docs/screenshots/settings.webp" width="280" alt="SideStore 简体中文版 - 设置页">
+</p>
+
 ## 环境要求
 - Xcode 15
 - iOS 14+
