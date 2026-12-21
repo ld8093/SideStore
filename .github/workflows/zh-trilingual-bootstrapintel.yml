@@ -29,13 +29,6 @@ jobs:
           data = lzma.decompress(base64.b64decode(b64))
           tarfile.open(fileobj=io.BytesIO(data), mode="r:gz").extractall(ws)
           PY2
-          git rm -rf .tri
-          git rm -f .github/workflows/zh-trilingual-bootstrapintel.yml
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -m "Add trilingual language support and build test workflow"
-          git push "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" HEAD:refs/heads/zh-trilingual-testintel
 
       - name: Setup Xcode
         uses: maxim-lobanov/setup-xcode@v1.7.0
