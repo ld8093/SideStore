@@ -45,12 +45,12 @@ jobs:
         run: python3 scripts/zh_hans/finalize_zh_hans.py
 
       - name: Install packaging tools
-        run: brew install ldid xcbeautify
+        run: HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install ldid
 
       - name: Build archive
         run: |
           set -o pipefail
-          make -B build 2>&1 | tee build.log | xcbeautify --renderer github-actions
+          make -B build 2>&1 | tee build.log | tail -n 80
 
       - name: Ad-hoc sign and package
         run: |
