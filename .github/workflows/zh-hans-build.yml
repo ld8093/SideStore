@@ -59,7 +59,7 @@ jobs:
 
   build:
     if: ${{ !contains(github.event.head_commit.message, '[skip build]') }}
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
@@ -79,12 +79,16 @@ jobs:
         run: python3 scripts/zh_hans/finalize_zh_hans.py
 
       - name: Install packaging tools
-        run: brew install ldid xcbeautify
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fL --retry 3 --retry-delay 2 -o "$HOME/.local/bin/ldid" "https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_macosx_x86_64"
+          chmod +x "$HOME/.local/bin/ldid"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Build archive
         run: |
           set -o pipefail
-          make -B build 2>&1 | tee build.log | xcbeautify --renderer github-actions
+          make -B build 2>&1 | tee build.log | tail -n 80
 
       - name: Ad-hoc sign and package
         run: |
@@ -138,7 +142,7 @@ jobs:
           ASSET="SideStore-${VERSION}-zh-Hans-unsigned.ipa"
           TITLE="SideStore ${VERSION} 简体中文版（zh-Hans-${{ github.run_number }}）"
           cp SideStore.ipa "$ASSET"
-          printf '\342\200\213' > release-notes.md
+          printf '增加语言选项英语、简体中文、繁体中文\n' > release-notes.md
           gh release create "$TAG" "$ASSET" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes-file release-notes.md
           echo "RELEASE_TAG=$TAG" | tee -a "$GITHUB_ENV"
           echo "RELEASE_ASSET=$ASSET" | tee -a "$GITHUB_ENV"
